@@ -22,6 +22,16 @@ namespace Hocon.Tests
 
         private readonly ITestOutputHelper _output;
 
+        [Fact]
+        public void CanParseIncludeTargetAfterNewLine()
+        {
+            var config = HoconParser.Parse(
+                "include\n\"child.conf\"",
+                (_, _) => Task.FromResult("answer = 42"));
+
+            Assert.Equal(42, config.GetInt("answer"));
+        }
+
         [Theory]
         [InlineData(@"{
     include ""foo""
