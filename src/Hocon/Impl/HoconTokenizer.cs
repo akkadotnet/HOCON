@@ -284,7 +284,7 @@ namespace Hocon
                         tokens.Add(new Token("\n", TokenType.EndOfLine, this));
                         continue;
                     case 'i':
-                        if (PullInclude(tokens))
+                        if (PullInclude(tokens, closingTokenType))
                             continue;
                         break;
                 }
@@ -333,7 +333,7 @@ namespace Hocon
             return true;
         }
 
-        private bool PullInclude(HoconTokenizerResult tokens)
+        private bool PullInclude(HoconTokenizerResult tokens, TokenType closingTokenType)
         {
             if (!Matches("include"))
                 return false;
@@ -344,6 +344,23 @@ namespace Hocon
             Take("include".Length);
             includeTokens.Add(new Token("include", TokenType.Include, this));
             PullWhitespaces();
+            if (Peek == '\n' && closingTokenType != TokenType.EndOfArray)
+            {
+                var previous = tokens.Count - 1;
+                var startsStatement = false;
+                while (previous >= 0 && (tokens[previous].Type == TokenType.EndOfLine ||
+                       tokens[previous].Type == TokenType.LiteralValue &&
+                       tokens[previous].LiteralType == TokenLiteralType.Whitespace))
+                {
+                    startsStatement |= tokens[previous].Type == TokenType.EndOfLine;
+                    previous--;
+                }
+
+                if ((startsStatement || previous < 0 || tokens[previous].Type == TokenType.Comma) &&
+                    (previous < 0 || tokens[previous].Type != TokenType.Assign &&
+                     tokens[previous].Type != TokenType.PlusEqualAssign))
+                    while (!EoF && Peek.IsHoconWhitespace()) Take();
+            }
 
             var parenCount = 0;
             if (PullRequired(includeTokens))
